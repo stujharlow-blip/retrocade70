@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!-- Showcase only: trailer and beta sign-up. No play, no tokens, no charge, no link to the full game. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sunday Drive</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#0b0a22;color:#fff;font:600 17px/1.4 system-ui,-apple-system,sans-serif;text-align:center;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+.tv{position:relative;width:100%;max-width:640px;margin:0 auto;border:3px solid #4fd8ff;border-radius:14px;overflow:hidden;line-height:0}
+video{width:100%;aspect-ratio:8/5;background:#000}
+.tv button{position:absolute;inset:0;width:100%;background:#0006;border:0;border-radius:0}
+button{font:800 1.05rem system-ui,-apple-system,sans-serif;color:#1a0d00;background:#ffd34d;border:0;border-radius:12px;padding:14px 18px;min-height:48px;width:100%;max-width:420px;margin:0 auto}
+.tv button span{background:#ffd34d;border-radius:30px;padding:12px 22px;line-height:1.2;display:inline-block}
+p{max-width:420px;margin:0 auto;overflow-wrap:anywhere}
+a{color:#4fd8ff}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="tv"><video id="v" src="screen.mp4" poster="screen.jpg" playsinline preload="auto"></video><button id="go" aria-label="Play the trailer"><span>&#9654; Watch with sound</span></button></div>
+<button id="want">Interested? Ask to be a beta tester</button>
+<p id="how" hidden>Tell whoever sent you this link and say &ldquo;beta&rdquo;.</p>
+<p>Not playable here: no tokens, no charge.</p>
+<a id="back" href="#" hidden>Back to the arcade</a>
+<script>
+const v = document.getElementById('v'), go = document.getElementById('go');
+const play = () => { v.muted = false; v.currentTime = 0; v.play().then(() => go.hidden = true).catch(() => go.hidden = false); };
+go.onclick = play;
+v.onended = () => go.hidden = false;
+document.getElementById('want').onclick = e => { e.target.hidden = true; document.getElementById('how').hidden = false; };
+document.addEventListener('visibilitychange', () => { if (document.hidden && !v.paused) { v.pause(); go.hidden = false; } });
+if (new URLSearchParams(location.search).has('arcade')) {
+  const back = document.getElementById('back');
+  if (parent !== window) { back.hidden = false; back.onclick = e => { e.preventDefault(); v.pause(); parent.postMessage('arcade-exit', '*'); }; }
+  play();
+}
+</script></body></html>

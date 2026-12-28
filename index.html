@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Loyd’s HiP Retrocade</title>
+<link rel="stylesheet" href="room.css"></head>
+<body>
+<main id="app">
+  <canvas id="view" aria-label="Inside the arcade. Tap to walk, drag to look."></canvas>
+  <header id="hud" hidden><div id="where" class="chip"></div><div class="right">
+    <button id="helpb" type="button" class="round" aria-label="How to move">?</button>
+    <button id="mapb" type="button" class="round" aria-label="Map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button>
+    <button id="mute" type="button" class="round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="no" d="M16 9l6 6M22 9l-6 6"/></svg></button>
+    <button id="bank" type="button" class="chip" aria-label="Tokens"><i></i><b id="bal">100</b></button></div></header>
+  <div id="way-on" hidden><i>▲</i><span>Office</span></div>
+  <button id="act" type="button" hidden></button>
+  <div id="coach" hidden></div>
+  <div id="low" hidden><p id="hint" hidden></p><nav id="bar"><button type="button" id="prev" class="alt" aria-label="Previous machine" hidden>‹</button><button type="button" id="gamesb">Games</button><button type="button" id="walkb" class="alt">▲ Walk</button><button type="button" id="next2" class="alt" aria-label="Next machine" hidden>›</button></nav></div>
+<section id="door">
+    <h1 class="sr">Loyd’s HiP Retrocade</h1>
+    <form id="signin" novalidate>
+      <div id="invite" hidden></div>
+      <div id="step0" class="step" hidden>
+        <p class="q">Welcome back, <b id="backname"></b></p>
+        <p class="fine" id="backwho"></p>
+        <button type="button" id="walkin" disabled>Walk in</button>
+        <button type="button" class="link" id="notme">Not you?</button>
+      </div>
+      <div id="step1" class="step">
+        <label class="q" for="pname">What’s your name?</label>
+        <div class="row2"><input id="pname" type="text" maxlength="10" placeholder="Your name" autocomplete="off" autocapitalize="characters" enterkeyhint="next"><button type="button" class="alt" id="dicen">Surprise me</button></div>
+        <button type="button" class="link" id="addteam">+ Add a team name</button>
+        <div id="teamrow" class="step" hidden><label class="q" for="tname">Team name <small>(optional)</small></label><div class="row2"><input id="tname" type="text" maxlength="16" placeholder="Team name" autocomplete="off" enterkeyhint="next"><button type="button" class="alt" id="dicet">Surprise me</button></div></div>
+        <p class="fine">Make one up. Don’t use your real name.</p>
+        <p class="fine warn" id="namewarn" role="alert"></p>
+        <button type="button" id="next">Next</button>
+      </div>
+      <div id="step2" class="step" hidden>
+        <p class="q">Which door is yours, <b id="hello"></b>?</p>
+        <div class="doors"><button type="button" data-rank="0" disabled>Under 10</button><button type="button" data-rank="1" disabled>10 to 17</button><button type="button" data-rank="2" disabled>18 and up</button></div>
+        <p class="note" id="fine"></p><p class="note warn" id="sign"></p>
+        <button type="button" class="link" id="rename">‹ Change name</button>
+      </div>
+      <p id="loading" class="fine" role="status">Turning the lights on…</p>
+    </form>
+  </section>
+  <div id="sheet" role="dialog" aria-modal="true" hidden><div class="card" id="card"></div></div>
+  <div id="game" hidden><iframe id="frame" title="Game" allow="autoplay"></iframe><div id="film" hidden></div><div id="spent" role="status" hidden></div><button id="back" type="button">‹ Arcade</button><button id="howq" type="button" aria-label="How to play" hidden>?</button><div id="howto" hidden></div></div>
+</main>
+<script src="tokens.js"></script><script src="scores.js"></script><script type="module" src="app.js"></script>
+</body></html>
