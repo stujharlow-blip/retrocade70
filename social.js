@@ -4,6 +4,7 @@
    Declare: capabilities {db:{rules:[{path:"players",read:"interact",write:"owner"},{path:"players/{self}",write:"interact"},
             {path:"clans",read:"interact",write:"owner"},{path:"clans/{self}",write:"interact"}]}, user:{}} */
 import { badWord } from './words.js';
+import { Traffic } from './traffic.js';
 const KEY = 'hip-social-v1';
 /* The arcade's own address. Only a plain #name travels with a claude.ai link, so an invite is <address>#join-<code>-<logo>-<name>, so the clan can be shown before an age is picked. */
 const ARCADE_URL = location.origin + location.pathname;
@@ -15,7 +16,7 @@ const num = v => (Number.isFinite(+v) && +v > 0 ? Math.min(Math.floor(+v), 1e9) 
 const rid = () => Math.random().toString(36).slice(2, 10);
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } };
 const mine = read() || {};
-mine.device ||= rid(); mine.grown ||= { games: {} }; mine.kid ||= { games: {} };
+mine.device ||= rid(); mine.grown ||= { games: {} }; mine.kid ||= { games: {} }; mine.grown.door ||= { in: 0, street: 0 };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch (e) {} };
 
 let rank = null, ui = null, catalog = [], db = null, uid = null, owner = false, players = {}, clans = {}, listening = false;
@@ -46,7 +47,7 @@ function send() {
   return chain = chain.then(async () => {
     if (!shared()) return;
     const ref = db.doc('players/' + uid);
-    const body = { nick: ArcadeScores.name(), tokens: ArcadeTokens.balance(), clan: mine.clan || '', code: mine.code || '', seen: Date.now(), devices: { [mine.device]: { games: mine.grown.games } } };
+    const body = { nick: ArcadeScores.name(), tokens: ArcadeTokens.balance(), clan: mine.clan || '', code: mine.code || '', seen: Date.now(), devices: { [mine.device]: { games: mine.grown.games, door: mine.grown.door } } };
     const there = await ref.get();
     await (there.exists ? ref.update(body) : ref.set(body));
     failed = false;
@@ -62,23 +63,31 @@ document.addEventListener('visibilitychange', () => { if (now) now.at = Date.now
 
 export const Social = {
   setup(list, tools) { catalog = list; ui = tools; document.addEventListener('arcade-balance', () => shared() && push()); this.doorButton(); this.inviteNote(); addEventListener('hashchange', () => { this.inviteNote(); if (rank != null) this.arrived(); }); },
-  async enter(r) { rank = r; if (r > 0) { await connect(); if (shared()) { listen(); push(500); } } },
-  leave() { this.closed(); rank = null; },
+  async enter(r) { rank = r; if (r > 0) mine.grown.door.in++, save(); Traffic.enter(r); if (r > 0) { await connect(); if (shared()) { listen(); push(500); } } },
+  leave() {
+    this.closed();
+    if (rank > 0) {
+      mine.grown.door.street++; save();
+      // written now: by the time a queued send ran, the age would be forgotten and it would be skipped
+      if (shared()) { const ref = db.doc('players/' + uid), part = { devices: { [mine.device]: { door: { ...mine.grown.door } } } }; chain = chain.then(() => ref.update(part)).catch(() => {}); }
+    }
+    Traffic.street(); rank = null;
+  },
 
   /* a game is on screen; its score report (if it makes one) counts as a finish */
   opened(id, frame) {
     this.closed();
-    const g = rec(id); g.plays++; save(); now = { id, at: Date.now(), done: 0 };
+    const g = rec(id); g.plays++; save(); Traffic.opened(id); now = { id, at: Date.now(), done: 0 };
     const hook = () => {
       try {
         const S = frame.contentWindow.ArcadeScores; if (!S || S.counted) return;
         const add = S.add; S.counted = true;
-        S.add = (key, score) => { if (now) { const g = rec(now.id); if (now.done++ && now.id !== 'keep') g.plays++; g.finishes++; g.best = Math.max(g.best, num(score)); save(); push(); } return add.call(S, key, score); };
+        S.add = (key, score) => { if (now) { const g = rec(now.id); if (now.done++ && now.id !== 'keep') g.plays++; g.finishes++; g.best = Math.max(g.best, num(score)); save(); push(); Traffic.finished(); } return add.call(S, key, score); };
       } catch (e) {}
     };
     frame.addEventListener('load', hook); now.unhook = () => frame.removeEventListener('load', hook);
   },
-  closed() { if (!now) return; tick(); now.unhook?.(); now = null; save(); push(300); },
+  closed() { Traffic.closed(); if (!now) return; tick(); now.unhook?.(); now = null; save(); push(300); },
   trailer(id) { rec(id).views++; save(); push(); },
 
   /* best score anyone in the arcade has made on this game */
@@ -175,6 +184,7 @@ function invited(code) {
 async function clanHome(note = '') {
   if (kid()) return crew();
   await connect();
+  if (!window.claude) return show('<h2>Clans</h2><p>Clans with other players aren’t open in this test copy yet.</p>');
   if (!shared()) return show('<h2>Clans</h2><p>Clans need the shared arcade, and this view can’t reach it. Open the arcade signed in, from your invitation.</p>');
   listen(); send();
   const id = myClan(), warn = failed ? '<p>The last change did not save. This view may only be allowed to look.</p>' : '';
@@ -297,23 +307,29 @@ export function tally(docs) {
       if (v.best > g.best) { g.best = v.best; g.bestBy = p.nick; }
       plays += v.plays; secs += v.secs;
     }
-    people.push({ nick: p.nick, tokens: num(p.tokens), plays, secs, best: Object.entries(one).filter(([, v]) => v.best) });
+    people.push({ nick: p.nick, tokens: num(p.tokens), plays, secs, played: Object.entries(one).filter(([, v]) => v.plays).sort((a, b) => b[1].plays - a[1].plays) });
   }
   return { games, people };
 }
 const mins = s => (s < 90 ? Math.round(s) + ' s' : Math.round(s / 60) + ' min');
 const untouched = l => (l.length ? `<details class="row"><summary class="who">${l.length} game${l.length === 1 ? '' : 's'} not played yet</summary><small>${l.map(c => esc(c.name)).join(', ')}</small></details>` : '');
+/* from each player's own tally, so it only covers people the database can hear from */
+function doorLine(docs) {
+  let i = 0, o = 0;
+  for (const p of docs) for (const d of Object.values(p.devices || {})) { i += num(d.door?.in); o += num(d.door?.street); }
+  return `<p><b>Front door:</b> came in ${i} time${i === 1 ? '' : 's'}, walked out the front door ${o}. The rest closed the page, switched away or are still inside.</p>`;
+}
 function statsPage() {
-  const all = db ? Object.values(players) : [{ nick: ArcadeScores.name(), tokens: ArcadeTokens.balance(), devices: { here: { games: mine.grown.games } } }];
+  const all = db ? Object.values(players) : [{ nick: ArcadeScores.name(), tokens: ArcadeTokens.balance(), devices: { here: { games: mine.grown.games, door: mine.grown.door } } }];
   const { games, people } = tally(all);
   const list = catalog.map(c => ({ ...c, g: games[c.id] || { plays: 0, finishes: 0, secs: 0, views: 0, best: 0, who: 0, again: 0 } })).sort((a, b) => b.g.plays - a.g.plays || b.g.views - a.g.views || a.name.localeCompare(b.name));
   const tone = { Keep: '#8dff6a', Watch: '#ffd34d', Drop: '#ff6b81', 'Too early': '#b9b2da', Showcase: '#7cf3ff' };
   const name = id => catalog.find(c => c.id === id)?.name || id;
   document.querySelector('#sheet').style.zIndex = 9;   // it can be opened over the street door
-  ui.show(`<h2>Owner’s stats</h2><p>${db ? `${people.length} player${people.length === 1 ? '' : 's'}, 13 and over.` : 'This phone only: the shared arcade can’t be reached.'} Under 13 play is never sent. A score or time can be faked, so treat this as a guide. You decide what goes.</p>` +
+  ui.show(`<h2>Owner’s stats</h2><p>${db ? `${people.length} player${people.length === 1 ? '' : 's'}, 13 and over.` : 'This phone only: the shared arcade can’t be reached.'} Under 13 play is never sent. A score or time can be faked, so treat this as a guide. You decide what goes.</p>` + doorLine(all) +
     list.filter(c => c.g.plays || c.g.views).map(c => { const g = c.g, [v, why] = verdict(g); return `<div class="row"><span class="who">${esc(c.name)}<small>${g.plays ? `${g.plays} plays · ${g.who} player${g.who === 1 ? '' : 's'} · ${g.finishes} finishes · ${mins(g.secs)}${g.best ? ` · best ${g.best} ${esc(g.bestBy)}` : ''}<br>${v === 'Too early' ? `${esc(cameBack(g))}<br>` : ''}` : ''}${esc(why)}</small></span><span class="verdict" style="background:${tone[v]}">${v}</span></div>`; }).join('') +
     untouched(list.filter(c => !c.g.plays && !c.g.views)) +
-    '<h2>Players</h2>' + (people.length ? people.sort((a, b) => b.plays - a.plays).map(p => `<div class="row"><span class="who">${esc(p.nick)}<small>${p.tokens} tokens · ${p.plays} play${p.plays === 1 ? '' : 's'} · ${mins(p.secs)}${p.best.map(([id, v]) => `<br>${esc(name(id))}: ${v.best}`).join('')}</small></span></div>`).join('') : '<p>Nobody yet.</p>') +
+    '<h2>Players</h2>' + (people.length ? people.sort((a, b) => b.plays - a.plays).map(p => `<div class="row"><span class="who">${esc(p.nick)}<small>${p.tokens} tokens · ${p.plays} play${p.plays === 1 ? '' : 's'} · ${mins(p.secs)}${p.played.map(([id, v]) => `<br>${esc(name(id))}: ${v.plays} play${v.plays === 1 ? '' : 's'}, ${mins(v.secs)}${v.best ? `, best ${v.best}` : ''}`).join('')}</small></span></div>`).join('') : '<p>Nobody yet.</p>') +
     '<h2>Clans</h2>' + (Object.keys(clans).length ? Object.entries(clans).map(([id, c]) => `<div class="row">${logo(c.logo, 44)}<span class="who">${esc(c.name)}<small>${members(id).length} in · ${c.mode === 'open' ? 'open' : 'invite only'}${c.ask ? `<br>Art request: ${esc(c.ask)}` : ''}</small></span><button class="alt" data-del="${esc(id)}">Remove</button></div>`).join('') : '<p>No clans yet.</p>'), '#7cf3ff', 'stats');
   on('[data-del]', b => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sure?'; return; } db.doc('clans/' + b.dataset.del).delete().catch(() => {}); delete clans[b.dataset.del]; statsPage(); });
 }
