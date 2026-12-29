@@ -41,6 +41,8 @@ export const TABLES = [{ kind: 'hockey', x: 11.8, z: 2.4, w: 1.5, d: 2.5 }].conc
 export const COUNTER = { x: 7.6, z: 12.2, w: 3.6, d: .9 };
 /* the gamekeeper's office, a long walk from the door */
 export const OFFICE = { x0: -7.6, x1: -3.6, z0: -15.25, z1: -11.4, gate: { x: -5.6, z: -11.4 } };
+/* the Hall of Fame board hangs over the cross-walk; 13 and over tap it */
+export const FAME = { x: 0, y: 3.36, z: 3.5, w: 2.5, h: 1.08 };
 export const PRIZES = { x: 5.4, z: -13.9, w: 4.2, d: 1.1 };
 /* two walled rooms; who may walk in depends on the door chosen at the street (0 under 13, 1 13 to 17, 2 18 and up) */
 export const LANE = { name: 'Roll-a-ball' };   // the alley game's card gives the real name

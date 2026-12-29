@@ -35,3 +35,9 @@ table{width:100%;border-collapse:collapse;margin:8px 0;font-size:16px}td{padding
 .how{font-size:14px;color:#e4dcff}
 @media (max-height:600px){#pad{height:170px}#knob{top:78px;height:48px;width:48px;margin-left:-24px}}
 @media (max-height:600px){.ad .pitch{padding:14px 8px 8px}.ad .pitch b{margin-top:4px}}
+
+/* launch screen: the painting fills the phone */
+#over.title{background-color:#0d0820;background-size:cover;background-position:center 100%;background-repeat:no-repeat;max-width:480px;margin:0 auto}
+.title .top{padding:14px 10px 28px;background:linear-gradient(#0d0820d9 50%,transparent)}
+.title footer{background:linear-gradient(transparent,#0d0820f0 30%);padding:36px 18px calc(16px + env(safe-area-inset-bottom))}
+.title .hi{display:inline-block;margin:0 auto 6px;background:#0b0620e6;border:2px solid #ffd34d;border-radius:999px;padding:4px 14px;font-weight:800;color:#ffd34d}.title .hi b{color:#fff}

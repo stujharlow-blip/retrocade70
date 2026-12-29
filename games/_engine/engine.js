@@ -136,12 +136,13 @@
       var p = (window.ArcadeTokens && !TEST) ? ArcadeTokens.play(def.title) : Promise.resolve(true);
       p.then(function (ok) { starting = false; if (ok) begin(); });
     }
+    /* the launch screen: the game's painting fills the phone, name and high score on top, Play at the bottom */
     function showStart() {
       var best = window.ArcadeScores && ArcadeScores.high(def.id);
-      start.style.backgroundImage = 'url(side.jpg)';
-      start.innerHTML = '<div class="panel"><h1>' + esc(def.title) + '</h1><p>' + esc(def.how) + '</p>' +
-        (def.goal ? '<p>Reach ' + def.goal + ' to win.</p>' : '') + (best ? '<p>High score: ' + esc(best.name) + ' ' + best.score + '</p>' : '') +
-        '<button class="btn" id="play">Play · 1 token</button>' + (INARCADE ? '<button class="btn alt" id="back">Back to arcade</button>' : '') + '</div>';
+      start.innerHTML = '<div class="art" style="background-image:url(ad.jpg)"></div><header><h1>' + esc(def.title) + '</h1>' +
+        '<p class="hi">' + (best ? '<span>★ High score</span> <b>' + esc(best.name) + ' ' + best.score + '</b>' : '<span>★ No high score yet</span>') + '</p></header>' +
+        '<footer><p>' + esc(def.how) + (def.goal ? ' Reach ' + def.goal + ' to win.' : '') + '</p>' +
+        '<button class="btn" id="play">Play · 1 token</button>' + (INARCADE ? '<button class="btn alt" id="back">Back to arcade</button>' : '') + '</footer>';
       start.querySelector('#play').onclick = paid;
       var b = start.querySelector('#back'); if (b) b.onclick = back;
     }

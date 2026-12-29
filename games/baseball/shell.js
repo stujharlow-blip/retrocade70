@@ -22,15 +22,10 @@ const clear = () => { app.className = ''; app.innerHTML = ''; };
 // ---------- opening
 // First, an ad for the game itself, up while the ballpark loads behind it. One tap anywhere moves on and lets the film have its sound.
 function curtain() {
-  app.className = 'ad'; app.innerHTML = `<div class="bg"></div><img class="grp" src="ad/grp.webp" alt=""><img class="lg" src="ad/logo.webp" alt="Swing Batter Batter!"><div class="pitch"><p>3 outs. 1 wall. Go deep!</p><b>TAP TO PLAY</b></div>`;
-  app.onclick = () => { app.onclick = null; snd.start(); snd.crack(true); TALK.load(); film(); };
+  app.className = 'ad'; app.innerHTML = `<div class="bg"></div><img class="grp" src="ad/grp.webp" alt=""><img class="lg" src="ad/logo.webp" alt="Swing Batter Batter!"><div class="pitch"><p class="hi">★ ${window.ArcadeScores?.high('baseball') ? `High score <strong>${esc(window.ArcadeScores.high('baseball').name)} ${window.ArcadeScores.high('baseball').score}</strong>` : 'No high score yet'}</p><p>3 outs. 1 wall. Go deep!</p><b>TAP TO PLAY</b></div>`;
+  app.onclick = () => { app.onclick = null; snd.start(); snd.crack(true); TALK.load(); title(); };
 }
-function film() {
-  let v = null, done = false; const end = () => { if (done) return; done = true; clearTimeout(late); clearTimeout(cap); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } presents(); };
-  const late = setTimeout(end, 4000), cap = setTimeout(end, INTRO.maxSeconds * 1000); view('boot', true); app.className = 'curtain'; app.innerHTML = '<div class="frame"><div class="screen"></div></div><button class="skip">Skip</button>'; $('.skip').onclick = e => { e.stopPropagation(); end(); }; if (!INTRO.src) return end();
-  v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.muted = !snd.on; v.onplaying = () => clearTimeout(late); v.onended = v.onerror = end; v.src = INTRO.src; $('.frame .screen').append(v); v.play().catch(() => { v.muted = true; v.play().catch(end); });
-}
-function presents() { app.className = 'presents'; app.innerHTML = `<div><b>HARLOW INC. PRODUCTIONS</b><span>presents</span></div>`; let d = false; const go = () => { if (!d) { d = true; app.onclick = null; title(); } }; app.onclick = go; setTimeout(go, 1900); }
+function film() { title(); } // the HiP film plays once, at the arcade door, never before a game
 function title() {
   if (!G.SBB) return ready.then(title); // still building the park
   snd.music('theme'); show('title', `<div></div><footer>${S.game ? '<button class="btn gold" id="res">RESUME</button>' : `<button class="btn gold" id="new">PLAY${chip()}</button>`}${S.team ? '<button class="btn low" id="bk">Clubhouse</button>' : ''}</footer>`, 'title'); snd.roar();
@@ -110,7 +105,7 @@ function pause() {
 on('#menu', pause); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 $('#app').classList.add('in'); curtain();
-const ready = boot().then(() => { Object.assign(G, { SBB: { get S() { return S; }, set S(v) { S = v; }, save, title, edit, club, upgrades, cards, stats, teach, play, pause, curtain, presents } , __h: hooks }); wear(S.team, star()); });
+const ready = boot().then(() => { Object.assign(G, { SBB: { get S() { return S; }, set S(v) { S = v; }, save, title, edit, club, upgrades, cards, stats, teach, play, pause, curtain } , __h: hooks }); wear(S.team, star()); });
 
 // Some hosts lay a small badge over the bottom right corner. While one is there, the whole game sits above it.
 const app0 = document.getElementById('app'), foot = () => { const b = document.getElementById('nl-badge-frame'), h = b && getComputedStyle(b).display !== 'none' && b.offsetHeight ? Math.min(80, Math.max(54, b.offsetHeight)) + 'px' : '0px'; if ((app0.style.getPropertyValue('--foot') || '0px') !== h) { app0.style.setProperty('--foot', h); dispatchEvent(new Event('resize')); } };

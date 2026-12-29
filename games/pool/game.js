@@ -11,7 +11,7 @@
     for (const [Y, d] of [[0, -1], [H, 1]]) { add(CG, Y, CG - J, Y + d * 1.9); add(W - CG, Y, W - CG + J, Y + d * 1.9); }
     return a;
   })();
-  let cv, x, k = 1, s = 1, ox = 0, oy = 0, bg = null, st, drag = null;
+  let cv, x, k = 1, s = 1, ox = 0, oy = 0, bg = null, st, drag = null, two = false;
   const HEAD = [W / 2, H * .73];
 
   function ball(n, px, py) { return { n, x: px, y: py, vx: 0, vy: 0, wx: 0, wy: 0, in: true, sink: 0, m: [1, 0, 0, 0, 1, 0, 0, 0, 1] }; }
@@ -24,7 +24,10 @@
   }
   const moving = () => st.balls.some(b => b.in && (b.vx || b.vy || b.wx || b.wy));
   const left = () => st.balls.filter(b => b.in && b.n > 0 && b.n < 6).length;
-  function hud() { Shell.hud(`CHALK <big>${st.chalk}</big>`, `<big>${st.score}</big>`, left() ? `${left()} + ★` : 'SINK ★'); }
+  function hud() {
+    if (!two) return Shell.hud(`CHALK <big>${st.chalk}</big>`, `<big>${st.score}</big>`, left() ? `${left()} + ★` : 'SINK ★');
+    const P = Versus.P[st.who]; Shell.hud(`<span style="color:${P.c}">${P.n.toUpperCase()}’S SHOT</span>`, '', left() ? `${left()} + ★` : 'SINK ★');
+  }
 
   /* ---------- physics: a struck ball slides, then rolls; spin carries through a hit ---------- */
   function tumble(b, vx, vy, t) { // rotate the ball's markings as it rolls
@@ -88,6 +91,7 @@
   function settle() {
     st.shooting = false;
     const cue = st.balls[0], star = st.balls.find(b => b.n === 6), P = st.potted, scratch = P.includes(0), starIn = P.includes(6), colors = P.filter(n => n > 0 && n < 6);
+    if (two) return duel(star, cue, scratch, starIn, colors.length);
     if (colors.length) { colors.forEach(() => { st.run++; st.score += 100 * st.run; }); }
     let msg = colors.length > 1 ? colors.length + ' down!' : colors.length ? (st.run > 1 ? `${st.run} in a row!` : 'Nice shot') : '';
     let miss = !colors.length && st.shots > 1;
@@ -98,10 +102,19 @@
     if (msg) Shell.say(msg, 1300);
     hud(); if (st.chalk <= 0) end(false);
   }
+  // two players: pot a color and shoot again; miss or scratch and the table passes. Whoever sinks the star wins.
+  function duel(star, cue, scratch, starIn, potted) {
+    if (starIn && !left() && !scratch) return end(true);
+    let msg = '', pass = !potted || scratch;
+    if (starIn) { spot(star, W / 2, H * .27); pass = true; msg = 'Star goes last. It comes back'; }
+    if (scratch) { spot(cue, ...HEAD); msg = 'Scratch'; }
+    if (pass) st.who = 1 - st.who;
+    const P = Versus.P[st.who]; Shell.say((msg ? msg + '. ' : '') + (pass ? P.n + '’s shot' : P.n + ' again'), 1500); hud();
+  }
   function end(won) { st.over = true; st.endT = .9; st.won = won; hud(); }
   function step(dt) {
     for (const b of st.balls) if (b.sink > 0) b.sink = Math.max(0, b.sink - dt * 4);
-    if (st.over) { if (st.endT > 0 && (st.endT -= dt) <= 0) Shell.over(st.won, st.won ? 'Table cleared!' : 'Out of chalk', st.won ? `${st.shots} shots, ${st.chalk} chalk to spare` : `${left()} colors and the star left`, st.score); return; }
+    if (st.over) { if (st.endT > 0 && (st.endT -= dt) <= 0) if (two) { Shell.sfx('win'); Versus.results([{ i: st.who, score: 1 }, { i: 1 - st.who, score: 0 }], () => start(cv), true); } else Shell.over(st.won, st.won ? 'Table cleared!' : 'Out of chalk', st.won ? `${st.shots} shots, ${st.chalk} chalk to spare` : `${left()} colors and the star left`, st.score); return; }
     if (!st.shooting) return;
     physics(dt); if (!moving()) settle();
   }
@@ -190,7 +203,7 @@
     if (drag.power > 0) drag.angle = Math.atan2(-dy, -dx);
   }
   function start(canvas) {
-    cv = canvas; x = cv.getContext('2d'); st = { balls: rack(), chalk: CHALK, score: 0, run: 0, shots: 0, potted: [], shooting: false, over: false, cushion: 0 }; drag = null; hud();
+    cv = canvas; x = cv.getContext('2d'); two = !!window.Versus && Versus.n === 2; st = { who: 0, balls: rack(), chalk: CHALK, score: 0, run: 0, shots: 0, potted: [], shooting: false, over: false, cushion: 0 }; drag = null; hud();
     cv.onpointerdown = e => { if (st.shooting || st.over || drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, power: 0, angle: -Math.PI / 2 }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} };
     cv.onpointermove = e => { if (drag && e.pointerId === drag.id) pull(e); };
     cv.onpointerup = e => { if (!drag || e.pointerId !== drag.id) return; pull(e); const d = drag; drag = null; shoot(d.angle, d.power); };
@@ -198,5 +211,6 @@
     Shell.say('Break!', 900);
   }
   window.TEST = { get st() { return st; }, step, draw, shoot, cast, W, H, R };
+  if (window.Versus) Versus.setup(2);
   Shell.run({ key: 'pool', name: 'Starlite Pool', slogan: 'Five colors. One star. Clear the night.', how: 'Pull back to shoot. Sink the colors, then the star. A miss costs a chalk.', start, step, draw, resize });
 })();

@@ -60,7 +60,7 @@
     setTimeout(function () { if (v.isConnected) v.remove(); if (done) done(); }, 260);
   }
 
-  var WAIT = 24 * 3600 * 1000; // one free refill every 24 hours, counted from the last one (Stu, 2026-12-27)
+  var WAIT = 24 * 3600 * 1000; // one free refill every 24 hours, counted from the last one
   function refillWait() { var s = load(); // milliseconds until the next free refill
     if (!s.refilledAt) return s.refilled === today() ? WAIT : 0;
     return Math.max(0, Math.min(WAIT, s.refilledAt + WAIT - Date.now())); }

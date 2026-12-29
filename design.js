@@ -413,7 +413,7 @@ function view(i, v) {
   const trySend = async (b, done) => {
     b.disabled = true; warn('Sending…');
     try { await send(i); done ? done() : view(i, v); }
-    catch (e) { b.disabled = false; warn(e instanceof Hold ? 'Held: ' + e.message + '.' : (window.claude ? 'Not sent. It’s still saved on this phone.' : 'This test link can’t send ideas yet. Yours is saved on this phone, so tell whoever sent you the link.')); }
+    catch (e) { b.disabled = false; warn(e instanceof Hold ? 'Held: ' + e.message + '.' : 'Not sent. It’s still saved on this phone.'); }
   };
   on('[data-send]', b => trySend(b));
   on('[data-reply]', b => { i.reply = $('#dcreply').value.trim(); save(); trySend(b, () => { view(i, v); warn('Sent.'); }); });

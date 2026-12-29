@@ -2,7 +2,7 @@
 import * as T from './lib/three.module.min.js';
 import { BATTLE } from './config.js';
 import { airHockeyTable, poolTable } from './tables.js';
-import { ROOM, GAMES, MACHINES, LANES, TABLES, COUNTER, PRIZES, KIDS, GROWN, OFFICE, SIGNS, HANGING, LANE } from './layout.js';
+import { ROOM, GAMES, MACHINES, LANES, TABLES, COUNTER, PRIZES, KIDS, GROWN, OFFICE, SIGNS, HANGING, LANE, FAME } from './layout.js';
 const W = ROOM.w / 2, D = ROOM.d / 2, H = ROOM.h;
 export async function buildWorld(renderer) {
   const scene = new T.Scene(); scene.background = new T.Color('#0b0618'); scene.fog = new T.Fog('#160b2c', 16, 46);
@@ -206,6 +206,10 @@ export async function buildWorld(renderer) {
   ['#ff5a5a', '#ff9f1c', '#ffd34d', '#8dff6a', '#5fe0ff', '#b98cff'].forEach((c, i) => put(glow(c), new T.TorusGeometry(1.3 - i * .08, .035, 8, 40, Math.PI), KIDS.gate.x + .09, 1.55, KIDS.gate.z, 0, Math.PI / 2, 0));
   for (const s of [-1.3, 1.3]) box(flat('#5a3a8a'), .1, 1.55, .1, KIDS.gate.x + .09, .78, KIDS.gate.z + s);
 
+  let fame = null;
+  { const F = FAME, c = document.createElement('canvas'); c.width = 1024; c.height = 440; const t = tune(new T.CanvasTexture(c)); fame = { g: c.getContext('2d'), t, w: c.width, h: c.height };
+    const m = new T.MeshBasicMaterial({ map: t, fog: false }); plane(m, F.w, F.h, F.x, F.y, F.z + .03); plane(m, F.w, F.h, F.x, F.y, F.z - .03, Math.PI); box(glow('#ffd34d'), F.w + .08, F.h + .08, .04, F.x, F.y, F.z);
+    for (const s of [-1, 1]) box(flat('#2a2140'), .025, H - F.y - F.h / 2, .025, F.x + s * 1.05, (H + F.y + F.h / 2) / 2, F.z); floorGlow('#ffd34d', F.x, F.z, 2.6, 2, .22); }
   /* ---------- the street doors ---------- */
   const glassD = new T.MeshBasicMaterial({ color: '#ffd9a0', transparent: true, opacity: .2, depthWrite: false }), doors = [];
   for (const s of [-1, 1]) { const pivot = new T.Group(); pivot.position.set(s * 1.25, 0, D); const leaf = (m, w, h, x, y, d = .07) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(-s * x, y, 0); pivot.add(o); };
@@ -221,5 +225,5 @@ export async function buildWorld(renderer) {
   flush();
   const chevron = new T.ShapeGeometry(new T.Shape([new T.Vector2(0, .26), new T.Vector2(.28, -.14), new T.Vector2(0, -.02), new T.Vector2(-.28, -.14)])).rotateX(-Math.PI / 2), arrows = [], am = new T.MeshBasicMaterial({ color: '#ffd34d', transparent: true, opacity: .9, depthWrite: false, fog: false });
   for (let i = 0; i < 40; i++) { const a = new T.Mesh(chevron, am); a.visible = false; a.position.y = .03; a.renderOrder = 3; scene.add(a); arrows.push(a); }
-  return { arrows, scene, screens, doors, people, art, grownDoor, rope };
+  return { arrows, scene, screens, doors, people, art, grownDoor, rope, fame };
 }

@@ -63,7 +63,7 @@ document.addEventListener('visibilitychange', () => { if (now) now.at = Date.now
 
 export const Social = {
   setup(list, tools) { catalog = list; ui = tools; document.addEventListener('arcade-balance', () => shared() && push()); this.doorButton(); this.inviteNote(); addEventListener('hashchange', () => { this.inviteNote(); if (rank != null) this.arrived(); }); },
-  async enter(r) { rank = r; if (r > 0) mine.grown.door.in++, save(); Traffic.enter(r); if (r > 0) { await connect(); if (shared()) { listen(); push(500); } } },
+  async enter(r) { rank = r; if (r > 0) mine.grown.door.in++, save(); Traffic.enter(r, r > 0 ? Object.fromEntries(Object.entries(mine.grown.games).map(([id, g]) => [id, num(g.best)]).filter(([, b]) => b > 0)) : {}); if (r > 0) { await connect(); if (shared()) { listen(); push(500); } } },
   leave() {
     this.closed();
     if (rank > 0) {
@@ -82,7 +82,7 @@ export const Social = {
       try {
         const S = frame.contentWindow.ArcadeScores; if (!S || S.counted) return;
         const add = S.add; S.counted = true;
-        S.add = (key, score) => { if (now) { const g = rec(now.id); if (now.done++ && now.id !== 'keep') g.plays++; g.finishes++; g.best = Math.max(g.best, num(score)); save(); push(); Traffic.finished(); } return add.call(S, key, score); };
+        S.add = (key, score) => { if (now) { const g = rec(now.id); if (now.done++ && now.id !== 'keep') g.plays++; g.finishes++; g.best = Math.max(g.best, num(score)); save(); push(); Traffic.finished(num(score)); } return add.call(S, key, score); };
       } catch (e) {}
     };
     frame.addEventListener('load', hook); now.unhook = () => frame.removeEventListener('load', hook);
@@ -96,6 +96,19 @@ export const Social = {
     let top = null;
     for (const p of Object.values(players)) for (const d of Object.values(p.devices || {})) { const s = num(d.games?.[id]?.best); if (s && (!top || s > top.score)) top = { name: p.nick, score: s }; }
     return top;
+  },
+
+  /* the hall of fame, 13 and over: the shared arcade, else the public stats server, else this phone. See hall.js. */
+  async hall() {
+    if (!(rank > 0)) return null;
+    await connect();
+    let docs = null;
+    if (shared()) { listen(); try { docs = (await db.collection('players').get()).docs.map(d => d.data()); } catch (e) {} }
+    if (!docs) {
+      const far = await Traffic.hall?.().catch(() => null); if (far) return far;
+      docs = [{ nick: ArcadeScores.name(), devices: { here: { games: mine.grown.games } } }];
+    }
+    return fame(docs, catalog);
   },
 
   clans: () => clanHome(),
@@ -120,6 +133,24 @@ export const Social = {
     host.appendChild(b);
   }
 };
+
+/* best in each game is worth 1000 points to whoever set it, and the rest score their share, so one big-scoring game can't swamp the others */
+export function fame(docs, catalog = []) {
+  const games = new Map(), people = [];
+  for (const p of docs) {
+    const best = {};
+    for (const d of Object.values(p.devices || {})) for (const [id, v] of Object.entries(d.games || {})) {
+      const g = games.get(id) || games.set(id, { plays: 0, high: null }).get(id); g.plays += num(v.plays);
+      if (num(v.best) > (best[id] || 0)) best[id] = num(v.best);
+    }
+    for (const [id, s] of Object.entries(best)) { const g = games.get(id); if (!g.high || s > g.high.score) g.high = { name: p.nick, score: s }; }
+    people.push({ name: p.nick, best });
+  }
+  const players = people.map(p => ({ name: p.name, games: Object.keys(p.best).length, total: Object.entries(p.best).reduce((n, [id, s]) => n + Math.round(1000 * s / games.get(id).high.score), 0) }))
+    .filter(p => p.total > 0).sort((a, b) => b.total - a.total || b.games - a.games).slice(0, 20);
+  const name = id => catalog.find(c => c.id === id)?.name || id;
+  return { games: [...games].filter(([, g]) => g.plays || g.high).sort((a, b) => b[1].plays - a[1].plays || name(a[0]).localeCompare(name(b[0]))).map(([id, g]) => ({ id, name: name(id), high: g.high })), players };
+}
 
 /* ---------- logos: ready-made, plus shape, emblem and colors ---------- */
 const SHAPES = {

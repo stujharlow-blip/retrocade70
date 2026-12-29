@@ -10,6 +10,20 @@ const read = k => { try { return localStorage.getItem(k) || ''; } catch (e) { re
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const surprise = () => { let n; do n = `${any(A1)} ${any(A2)}`; while (n.length > 10); return n.toUpperCase(); };
 
+/* The HiP film plays once, as you come in, and never before a game. It has to start inside the tap, or a phone refuses the sound.
+   A tap skips it after the first second; a stuck or refused film never keeps anyone out. */
+function doorFilm() {
+  const box = document.createElement('div'); box.id = 'doorfilm'; box.innerHTML = '<video playsinline preload="auto"></video><span class="skip" hidden>Tap to skip</span>';
+  document.body.append(box);
+  const v = box.querySelector('video'); let over = false, resolve; const done = new Promise(ok => (resolve = ok)), timers = [];
+  const end = () => { if (over) return; over = true; timers.forEach(clearTimeout); v.onended = v.onerror = v.onplaying = null; v.pause(); v.removeAttribute('src'); v.load(); box.remove(); resolve(); };
+  timers.push(setTimeout(() => { box.querySelector('.skip').hidden = false; box.onclick = end; }, 1000));
+  const late = setTimeout(end, 5000); timers.push(late, setTimeout(end, 15000));
+  v.onplaying = () => clearTimeout(late); v.onended = v.onerror = end; v.src = 'film/hip.mp4';
+  v.play().catch(() => { if (over) return; v.muted = true; v.play().catch(end); });
+  return { done, cancel: end };
+}
+
 export function entrance({ wake, hush, go, labels }) {
   const name = $('#pname'), team = $('#tname'), warn = $('#namewarn');
   const chosen = read('hip-named') ? window.ArcadeScores.name() : '';
@@ -31,11 +45,14 @@ export function entrance({ wake, hush, go, labels }) {
   const walkIn = async rank => {
     if (busy || !up) return; busy = true; for (const b of buttons()) b.disabled = true;
     wake();   // inside the tap, or a phone stays silent
+    const film = doorFilm();
     const loading = $('#loading'); loading.textContent = 'Checking your name…'; const slow = setTimeout(() => { loading.hidden = false; }, 400);
     const r = await claimName(name.value, rank);
-    clearTimeout(slow); loading.hidden = true; busy = false; for (const b of buttons()) b.disabled = false;
-    if (!r.ok) { hush(); step(1); if (r.suggestion) name.value = r.suggestion; warn.textContent = r.suggestion ? `${r.why} Tap Next to be ${r.suggestion}, or type another.` : r.why; return; }
+    clearTimeout(slow); loading.hidden = true;
+    const unlock = () => { busy = false; for (const b of buttons()) b.disabled = false; };
+    if (!r.ok) { unlock(); film.cancel(); hush(); step(1); if (r.suggestion) name.value = r.suggestion; warn.textContent = r.suggestion ? `${r.why} Tap Next to be ${r.suggestion}, or type another.` : r.why; return; }
     name.value = window.ArcadeScores.setName(r.name); write('hip-door', String(rank));
+    await film.done; unlock(); wake();
     go(rank); home();
   };
   const next = () => {

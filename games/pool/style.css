@@ -34,3 +34,10 @@ ol{list-style:none}li{display:flex;justify-content:space-between;font:700 14px/1
 @media (prefers-reduced-motion:reduce){.tap,.tk.drop i{animation:none}}
 /* the arcade's own back button sits in the top left corner */
 .embedded .hud{padding-left:100px;gap:4px}.embedded .hud>div{font-size:13px}.embedded .hud big{font-size:19px}
+
+/* launch screen: one full-screen picture painted by shell.js, with the controls over its bottom */
+.title canvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:#0b0620}
+.title .stack{gap:7px}
+.title .best{align-self:center;font-size:15px;background:#0b0620e6;border:2px solid #ffd34d;border-radius:999px;padding:4px 14px;max-width:100%}
+.title .best b{color:#fff}
+@media (max-height:620px){.title .how{font-size:13px}.title .stack{gap:5px}.title .levels button{min-height:44px}.title .play{min-height:60px}}

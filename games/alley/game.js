@@ -121,9 +121,16 @@ function frameCam(f) { // f: 0 at the player's spot, 1 leaning in to watch the b
 function size() { const r = $('#stage').getBoundingClientRect(); if (!r.width || !r.height) return; R3.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); R3.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; frameCam(G.camZ); draw(); }
 addEventListener('resize', size);
 
-function hud() { $('#score').textContent = G.score; $('#high').textContent = Math.max(G.score, G.record); $('#balls').innerHTML = Array.from({ length: BALLS }, (_, i) => `<i class="${i < G.n ? 'used' : ''}"></i>`).join(''); }
+function hud() { const v = G.vs, who = v && Versus.P[v.who]; $('#score').textContent = G.score; $('#high').textContent = v ? Math.max(G.score, ...v.all.map((p, i) => i === v.who ? 0 : p.score)) : Math.max(G.score, G.record); $('#score').previousElementSibling.textContent = v ? who.n.toUpperCase() : 'SCORE'; $('#score').previousElementSibling.style.color = v ? who.c : ''; $('#high').previousElementSibling.textContent = v ? 'LEADER' : 'HIGH'; $('#balls').innerHTML = Array.from({ length: BALLS }, (_, i) => `<i class="${i < G.n ? 'used' : ''}"></i>`).join(''); }
 function shout(t) { const e = $('#shout'); e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
-function newRack() { Object.assign(G, { score: 0, n: 0, ball: null, hot: 0, rolls: [], mode: 'play', wait: 0 }); G.record = AS.high(GAME)?.score || 0; $('#last').style.display = 'none'; $('#hint').textContent = 'Pull down ↓'; rest(); hud(); size(); }
+function newRack() { Object.assign(G, { score: 0, n: 0, ball: null, hot: 0, rolls: [], mode: 'play', wait: 0 }); G.record = AS.high(GAME)?.score || 0; $('#last').style.display = 'none'; $('#hint').textContent = 'Pull down ↓'; const n = window.Versus?.n || 1; G.vs = n > 1 ? { who: 0, all: Array.from({ length: n }, () => ({ score: 0, n: 0, hot: 0 })) } : null; rest(); hud(); size(); if (G.vs) handOver(); }
+// 2 to 4 players pass the phone: three balls a turn, nine each, best total wins. Match scores stay off the high score board.
+function handOver() { const i = G.vs.who, p = G.vs.all[i]; G.mode = 'turn'; $('#last').style.display = 'none'; gauge(0); Versus.turn(i, p.n ? `Three balls. You have ${p.score}.` : 'Three balls. Pull back and let go.', () => { G.mode = 'play'; }); }
+function turnDone() {
+  const v = G.vs; Object.assign(v.all[v.who], { score: G.score, n: G.n, hot: G.hot });
+  if (v.all.every(p => p.n >= BALLS)) { G.mode = 'over'; snd.score(100); return Versus.results(v.all.map((p, i) => ({ i, score: p.score })), newRack); }
+  v.who = (v.who + 1) % v.all.length; const p = v.all[v.who]; G.score = p.score; G.n = p.n; G.hot = p.hot; rest(); hud(); handOver();
+}
 
 // the hand is never perfectly still, and it gets shakier the longer you hold
 function sway() { const k = Math.min(2.2, .55 + Math.max(0, G.t - G.held.t - .9) * .8); return { a: (Math.sin(G.t * 4.3) * .6 + Math.sin(G.t * 7.1) * .4) * .011 * k, p: Math.sin(G.t * 5.6 + 1) * .013 * k }; }
@@ -160,7 +167,7 @@ function leave() { if (window.parent !== window) return window.parent.postMessag
 const over = $('#over');
 const tap = (q, f) => { const e = over.querySelector(q); if (e) e.onclick = ev => { ev.stopPropagation(); snd.start(); f(e); }; };
 function overlay(cls, html) { over.onclick = null; over.className = 'on ' + cls; over.innerHTML = html; over.scrollTop = 0; }
-const clear = () => { over.className = ''; over.innerHTML = ''; };
+const clear = () => { over.className = ''; over.innerHTML = ''; over.style.backgroundImage = ''; };
 const chip = () => { AT.collect(); return `<span class="tk"><i></i>1 token · <u>${AT.balance()}</u>&nbsp;left</span>`; };
 let paying = false;
 function pay(btn) {
@@ -175,20 +182,10 @@ function broke(btn) {
   tap('#fill', () => { AT.refill(); title(); }); tap('#no', () => ARCADE ? leave() : title());
 }
 function title() {
-  G.mode = 'title'; G.ball = null; G.held = null; rest(); G.record = AS.high(GAME)?.score || 0; hud(); size();
-  overlay('title', `<div class="top"><div class="neon">ROCKET<br>LOFT</div></div><footer><p class="how">Pull back for power, slide to aim.<br>9 balls. High score: ${G.record}</p><button class="btn" id="play">PLAY${chip()}</button>${ARCADE ? '<button class="btn alt" id="done">Back to the arcade</button>' : ''}</footer>`);
-  tap('#play', pay); tap('#done', leave);
-}
-// its own front door, when it is not opened from inside the arcade: ad, one tap, the HiP film, title
-function ad() {
-  overlay('ad', `<div class="top"><div class="neon">ROCKET<br>LOFT</div></div><div class="pitch"><p><span>Nine balls.</span><span>Loft it to the corners!</span></p><b>TAP TO PLAY</b></div>`);
+  G.mode = 'title'; G.vs = null; G.ball = null; G.held = null; rest(); G.record = AS.high(GAME)?.score || 0; hud(); size();
+  overlay('title', `<div class="top"><div class="neon">ROCKET<br>LOFT</div></div><footer><p class="hi">★ ${AS.high(GAME) ? `High score <b>${AS.high(GAME).name} ${AS.high(GAME).score}</b>` : 'No high score yet'}</p><p class="how">Pull back for power, slide to aim. 9 balls.</p><button class="btn" id="play">PLAY${chip()}</button>${ARCADE ? '<button class="btn alt" id="done">Back to the arcade</button>' : ''}</footer>`);
   over.style.backgroundImage = 'url(ad.jpg)';
-  over.onclick = () => { over.onclick = null; snd.start(); film(); };
-}
-function film() {
-  over.style.backgroundImage = ''; overlay('film', '<video playsinline preload="auto"></video><button class="skip">Skip</button>');
-  const v = over.querySelector('video'); let done = false; const end = () => { if (done) return; done = true; clearTimeout(late); clearTimeout(cap); v.pause(); v.removeAttribute('src'); v.load(); title(); };
-  const late = setTimeout(end, 4000), cap = setTimeout(end, 12000); tap('.skip', end); v.onplaying = () => clearTimeout(late); v.onended = v.onerror = end; v.src = 'intro/hip.mp4'; v.play().catch(() => { v.muted = true; v.play().catch(end); });
+  tap('#play', pay); tap('#done', leave);
 }
 $('#menu').onclick = () => {
   if (G.mode !== 'play') return; G.mode = 'pause'; G.held = null; knob.style.transform = ''; snd.rumble(0);
@@ -209,7 +206,7 @@ function tick(dt) {
       snd.rumble(b.phase === 'lane' || b.phase === 'back' ? Math.abs(b.vz) : b.phase === 'board' ? Math.hypot(b.vx, b.vz) * 1.4 : 0);
       if (G.hot >= 2) burst(ball.position, 1, Math.random() < .5 ? '#ff7a1f' : '#ffd34d');
       if (b.done) landed(b);
-    } else if ((G.wait -= dt) <= 0) { G.ball = null; gauge(0); if (G.n >= BALLS) finish(); else rest(); }
+    } else if ((G.wait -= dt) <= 0) { G.ball = null; gauge(0); if (G.vs && (G.n % 3 === 0 || G.n >= BALLS)) turnDone(); else if (G.n >= BALLS) finish(); else rest(); }
   }
   // lean in as the ball goes up, settle back for the next one
   const want = G.ball && G.ball.phase !== 'lane' && G.ball.phase !== 'back' ? 1 : 0; const c = G.camZ + (want - G.camZ) * Math.min(1, dt * 3.2); if (Math.abs(c - G.camZ) > 1e-4) { G.camZ = c; frameCam(c); }
@@ -223,9 +220,11 @@ let last = performance.now(), manual = Q.has('test');
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!manual && !document.hidden) { tick(dt); if (G.mode !== 'over' && G.mode !== 'ad') draw(); } requestAnimationFrame(frame); }
 Object.assign(G, { tick, draw, throwBall, title, newRack, finish, ball3: ball, step: (s) => { for (let t = 0; t < s; t += 1 / 60) tick(1 / 60); draw(); } });
 
+window.Versus?.setup(4);
+
 // Some hosts lay a small badge over the bottom corner. While one is there, the whole game sits above it.
 setInterval(() => { const b = document.getElementById('nl-badge-frame'), h = b && b.offsetHeight ? Math.min(80, Math.max(54, b.offsetHeight)) + 'px' : '0px', a = $('#app'); if ((a.style.getPropertyValue('--foot') || '0px') !== h) { a.style.setProperty('--foot', h); size(); } }, 700);
 
 rest(); hud(); size(); requestAnimationFrame(frame);
 new ResizeObserver(size).observe($('#stage'));
-if (ARCADE) title(); else ad();
+title();   // one launch screen everywhere; the HiP film plays once, at the arcade door

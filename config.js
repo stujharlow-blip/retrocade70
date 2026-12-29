@@ -1,4 +1,4 @@
-/* The knobs Stu may turn. Doors: change the labels here. The ids match the game cards (under10 = the little kids' games, over10 = the 13 to 17 room).. */
+/* Settings. Doors: change the labels here. The ids match the game cards (under10 = the little kids' games, over10 = the 13 to 17 room).. */
 export const DOORS = [
   { id: 'under10', label: 'Under 13' },
   { id: 'over10', label: '13 to 17' },

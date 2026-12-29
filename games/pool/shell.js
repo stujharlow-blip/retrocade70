@@ -1,5 +1,5 @@
-/* HiP table games: the shared wrapper. Welcome ad, HiP film, title with PLAY (1 token), game, scores.
-   Inside the arcade (?arcade=1) it opens on the title, with a way back to the room. */
+/* HiP table games: the shared wrapper. Launch screen with PLAY (1 token), game, scores.
+   Inside the arcade (?arcade=1) there is a way back to the room. The HiP film plays once, at the arcade door. */
 'use strict';
 const Shell = (() => {
   const q = new URLSearchParams(location.search), IN_ARCADE = q.get('arcade') === '1';
@@ -47,34 +47,72 @@ const Shell = (() => {
 
   /* ---------- screens ---------- */
   function view(cls, html) { live = false; app.className = cls; app.innerHTML = html; }
-  function ad() {
-    view('ad', `<img class="art" src="ad.jpg" alt="${G.name}"><div class="adfoot"><p class="slogan">${G.slogan}</p><p class="tap">TAP TO PLAY</p></div>`);
-    app.onclick = () => { app.onclick = null; unlock(); film(); };
-  }
-  function film() {
-    let done = false, v;
-    const end = () => { if (done) return; done = true; clearTimeout(late); clearTimeout(cap); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } title(); };
-    const late = setTimeout(end, 4000), cap = setTimeout(end, 12000);
-    view('film', '<div class="screen"></div><button class="skip">Skip</button>'); $('.skip').onclick = end;
-    v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.muted = muted;
-    v.onplaying = () => clearTimeout(late); v.onended = v.onerror = end; v.src = 'hip.mp4'; $('.screen').append(v);
-    v.play().catch(() => { v.muted = true; v.play().catch(end); });
-  }
   const EMBEDDED = window.parent !== window; // the room runs games in a frame and draws its own "‹ Arcade" button
   function back(reason) {
     if (EMBEDDED) window.parent.postMessage(reason === 'tokens' ? { type: 'arcade-exit', reason: 'tokens' } : 'arcade-exit', '*');
     else location.href = '../../room/index.html' + (reason === 'tokens' ? '?tokens=out' : '');
   }
   function chip() { return `<span class="tk"><i>1</i> 1 token · <u>${AT.balance()}</u> left</span>`; }
+  // The launch screen is one picture, painted to the phone's own size: sky, moon or star, floor, name and table,
+  // laid out in the room left between the top buttons and the controls. All numbers below are on a 900-wide page.
+  let LOOK; // set when the screen is painted, once the game has told us which table it is
+  const look = () => G.key === 'pool'
+    ? { words: ['STARLITE', 'POOL'], glow: '#9d6bff', hot: '#ffb02e', sky: ['#07031f', '#2a0e5e', '#a8336f'], star: true }
+    : { words: ['MOON', 'PUCK'], glow: '#2fe6d0', hot: '#ff4f8b', sky: ['#0a0430', '#3a1478', '#0d7d8f'] };
+  const tableArt = new Image(); tableArt.src = 'table.webp';
+  function sky(x, W, H, hz) {
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, LOOK.sky[0]); g.addColorStop(hz, LOOK.sky[1]); g.addColorStop(Math.min(1, hz + .02), LOOK.sky[2]); g.addColorStop(1, LOOK.sky[0]); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    let n = 11; const rnd = () => (n = n * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < W * H / 4000; i++) { x.fillStyle = `rgba(255,255,255,${.3 + rnd() * .7})`; const r = rnd() * 1.8; x.fillRect(rnd() * W, rnd() * H * hz, r, r); }
+    x.save(); x.beginPath(); x.rect(0, H * hz, W, H); x.clip(); x.strokeStyle = LOOK.hot; x.globalAlpha = .55; x.lineWidth = 2;
+    for (let i = -12; i <= 12; i++) { x.beginPath(); x.moveTo(W / 2 + i * W * .03, H * hz); x.lineTo(W / 2 + i * W * .28, H); x.stroke(); }
+    for (let j = 0, y = H * hz; j < 14; j++) { y += 6 + j * j * H / 2200; x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke(); }
+    x.restore();
+  }
+  function moon(x, cx, cy, r) {
+    x.save(); x.shadowColor = '#ffd34d'; x.shadowBlur = r * .5; const g = x.createLinearGradient(0, cy - r, 0, cy + r); g.addColorStop(0, '#fff3b0'); g.addColorStop(1, '#ff8a3d'); x.fillStyle = g; x.beginPath();
+    if (LOOK.star) { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? r * .48 : r * 1.15; x[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * d, cy + Math.sin(a) * d); } x.fill(); }
+    else { x.arc(cx, cy, r, 0, 7); x.fill(); x.shadowBlur = 0; x.fillStyle = '#c4611f44'; for (const [a, b, c] of [[-.6, -.1, .2], [.55, .2, .14], [.4, -.45, .1]]) { x.beginPath(); x.arc(cx + a * r, cy + b * r, c * r, 0, 7); x.fill(); } }
+    x.restore();
+  }
+  function letters(x, text, cx, cy, maxW, size) {
+    x.save(); x.translate(cx, cy); x.transform(1, 0, -.14, 1, 0, 0); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    x.font = `italic 900 ${size}px "Arial Black",system-ui,Arial`; const m = x.measureText(text).width; if (m > maxW) x.scale(maxW / m, maxW / m);
+    for (let i = size * .11; i > 0; i -= 2) { x.fillStyle = LOOK.hot; x.fillText(text, i * .5, i); }
+    x.strokeStyle = '#05030f'; x.lineWidth = size * .14; x.strokeText(text, 0, 0); x.strokeStyle = LOOK.glow; x.lineWidth = size * .06; x.shadowColor = LOOK.glow; x.shadowBlur = size * .2; x.strokeText(text, 0, 0); x.shadowBlur = 0;
+    const g = x.createLinearGradient(0, -size / 2, 0, size / 2); g.addColorStop(0, '#fff'); g.addColorStop(.48, '#d8f1ff'); g.addColorStop(.52, '#6c55c8'); g.addColorStop(.62, '#ffd34d'); g.addColorStop(1, '#fff'); x.fillStyle = g; x.fillText(text, 0, 0); x.restore();
+  }
+  function poster() {
+    const c = $('#poster'); if (!c) return;
+    const box = c.parentNode, cw = box.clientWidth, ch = box.clientHeight; if (!cw || !ch) return;
+    LOOK = look();
+    const dpr = Math.min(2, window.devicePixelRatio || 1), k = 900 / cw, W = 900, H = Math.round(ch * k);
+    c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr);
+    const x = c.getContext('2d'); x.setTransform(c.width / W, 0, 0, c.width / W, 0, 0);
+    const top = (box.querySelector('.top').offsetTop + box.querySelector('.top').offsetHeight) * k + 6, floor = box.querySelector('.stack').offsetTop * k - 6;
+    // short phones get the name on one line, so the table keeps its size
+    const lines = H / W < 1.6 ? [LOOK.words.join(' ')] : LOOK.words, size = Math.min(190, (floor - top) * (lines.length > 1 ? .2 : .24));
+    const nameEnd = top + size * (lines.length + .15);
+    const room = floor - nameEnd, ratio = tableArt.naturalHeight / tableArt.naturalWidth || .9, th = Math.min(room, W * .94 * ratio), tw = th / ratio, ty = nameEnd + (room - th) * .6;
+    sky(x, W, H, (ty + th * .16) / H);
+    const r = Math.min(230, th * .36);
+    moon(x, W / 2, ty + th * .08, r);
+    lines.forEach((t, i) => letters(x, t, W / 2, top + size * (i + .55), W - 70, size));
+    if (tableArt.naturalWidth) x.drawImage(tableArt, (W - tw) / 2, ty, tw, th);
+    const g = x.createLinearGradient(0, floor - 40, 0, H); g.addColorStop(0, '#05030f00'); g.addColorStop(1, '#05030fe0'); x.fillStyle = g; x.fillRect(0, floor - 40, W, H - floor + 40);
+  }
+  tableArt.onload = () => poster(); addEventListener('resize', () => poster());
+  if (document.fonts) document.fonts.ready.then(() => poster());
   function title() {
     AT.collect();
     const hi = AS.high(G.key);
-    view('title', `<img class="bg" src="screen.jpg" alt=""><div class="shade"></div><div class="top">${IN_ARCADE && !EMBEDDED ? '<button class="small" id="room">‹ Arcade</button>' : '<span></span>'}<button class="small" id="snd"></button></div>
-      <div class="stack"><h1>${G.name}</h1><p class="how">${G.how}</p><p class="best">${hi ? 'High score ' + hi.score + ' · ' + hi.name : 'No high score yet'}</p>
+    view('title', `<canvas id="poster" role="img" aria-label="${G.name}"></canvas><div class="top">${IN_ARCADE && !EMBEDDED ? '<button class="small" id="room">‹ Arcade</button>' : '<span></span>'}<button class="small" id="snd"></button></div>
+      <div class="stack"><p class="best"><span>★ ${hi ? 'High score' : 'No high score yet'}</span>${hi ? ` <b>${hi.name} ${hi.score}</b>` : ''}</p><p class="how">${G.how}</p>
       ${G.levels ? `<div class="levels">${G.levels.map((n, i) => `<button data-l="${i}" aria-pressed="${i === level}">${n}</button>`).join('')}</div>` : ''}
       <button class="play" id="play"><b>PLAY</b>${chip()}</button></div>`);
     if ($('#room')) $('#room').onclick = () => back();
-    soundLabel();
+    soundLabel(); poster();
+    if (window.ResizeObserver) new ResizeObserver(() => poster()).observe($('.stack')); // the players row can arrive a moment later
     app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { level = +b.dataset.l; store('hip-level-' + location.pathname, level); app.querySelectorAll('[data-l]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $('#play').onclick = newGame;
   }
@@ -113,7 +151,7 @@ const Shell = (() => {
     d.querySelector('#quit').onclick = title;
   }
   function fit() {
-    if (!live) return; const c = $('canvas'), r = c.parentNode.getBoundingClientRect(), k = Math.min(2, window.devicePixelRatio || 1);
+    if (!live) return; const c = $('canvas'), r = c.parentNode.getBoundingClientRect(), k = Math.min(3, window.devicePixelRatio || 1);
     c.width = Math.round(r.width * k); c.height = Math.round(r.height * k); c.style.width = r.width + 'px'; c.style.height = r.height + 'px';
     G.resize(r.width, r.height, k);
   }
@@ -140,10 +178,10 @@ const Shell = (() => {
   function run(game_) {
     G = game_; app = $('#app'); if (IN_ARCADE && EMBEDDED) document.body.classList.add('embedded');
     document.addEventListener('visibilitychange', () => { if (document.hidden) { menu(); if (ac) ac.suspend(); } else if (ac) ac.resume(); });
-    document.addEventListener('pointerdown', () => { if (ac || app.className !== 'ad') unlock(); }, true);
+    document.addEventListener('pointerdown', () => { unlock(); }, true);
     window.addEventListener('resize', fit);
     document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
-    (IN_ARCADE ? title : ad)(); requestAnimationFrame(frame);
+    title(); requestAnimationFrame(frame);
   }
   return { run, sfx, say, hud, over, IN_ARCADE, frozen: false };
 })();
