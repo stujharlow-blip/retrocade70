@@ -241,7 +241,7 @@ function openTarget(t) {
   p.onclick = () => start(t);
 }
 function start(t) {
-  const g = gameOf(t), id = gameId(t), url = g.folder ? g.folder + 'index.html?arcade=1' + (t.kind === 'lane' ? '&lane=' + t.n : '') : g.url + '?arcade=1';
+  const g = gameOf(t), id = gameId(t), url = (g.folder ? g.folder + 'index.html?arcade=1' + (t.kind === 'lane' ? '&lane=' + t.n : '') : g.url + '?arcade=1') + (rank > 0 ? '&teen=1' : ''); // only 13 and over may be matched with another phone
   if (ArcadeTokens.balance() < 1 && !(g.url && !g.ownTokens)) return tokens();   // those may have a free Continue
   // games that charge their own token keep doing it; the others are charged here
   const go = () => {

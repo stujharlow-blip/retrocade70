@@ -45,10 +45,10 @@
     tap(v, '#vs-go', done);
   };
   /* rows: [{i: player number from 0, score}] ; again() restarts the match and takes its own token */
-  V.results = function (rows, again, noScores) {
+  V.results = function (rows, again, noScores, headline) {
     var sorted = rows.slice().sort(function (a, b) { return b.score - a.score; }), tie = sorted.length > 1 && sorted[0].score === sorted[1].score;
-    var v = veil('<h2 style="color:' + (tie ? '#fff' : P[sorted[0].i].c) + '">' + (tie ? 'It\u2019s a tie!' : P[sorted[0].i].n + ' wins!') + '</h2><ol>' +
-      sorted.map(function (r) { return '<li style="color:' + P[r.i].c + '"><span>' + P[r.i].n + '</span><span>' + (noScores ? '' : r.score) + '</span></li>'; }).join('') +
+    var v = veil('<h2 style="color:' + (tie ? '#fff' : P[sorted[0].i].c) + '">' + (headline || (tie ? 'It\u2019s a tie!' : (sorted[0].name || P[sorted[0].i].n) + ' wins!')) + '</h2><ol>' +
+      sorted.map(function (r) { return '<li style="color:' + P[r.i].c + '"><span>' + (r.name || P[r.i].n) + '</span><span>' + (noScores ? '' : r.score) + '</span></li>'; }).join('') +
       '</ol><button id="vs-again">Play again \u00b7 1 token</button><button class="alt" id="vs-done">Done</button>');
     var at = Date.now();
     v.querySelector('#vs-again').addEventListener('click', function (e) {
