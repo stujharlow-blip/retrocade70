@@ -234,5 +234,5 @@
   // leaving the game, or putting the phone away, leaves the match
   setInterval(() => { if (net && cv && !cv.isConnected) leave(); }, 500);
   document.addEventListener('visibilitychange', () => { if (document.hidden && net) { if (net.player) takeOver('You left the match. The house takes over.'); else { leave(); hud(); } } });
-  Shell.run({ key: 'airhockey', name: 'Moonpuck', slogan: 'Low gravity. High speed. Beat the house.', how: 'Drag your mallet. First to seven. Each win brings a tougher house.', levels: ['Rookie', 'Regular', 'Champ'], start, step, draw, resize });
+  Shell.run({ key: 'airhockey', name: 'Moonpuck', slogan: 'Low gravity. High speed. Beat the house.', how: 'Drag your mallet. First to seven wins.', levels: ['Rookie', 'Regular', 'Champ'], start, step, draw, resize });
 })();
